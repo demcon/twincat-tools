@@ -268,8 +268,11 @@ subfolder = "folder1/folder2/plc_code"
 
 
 @pytest.mark.parametrize("plc_code", [Path(subfolder)], indirect=True)
-def test_reset_from_parent(plc_code, plc_dir, project, monkeypatch):
-    """Test a reset when calling from a parent directory."""
+def test_reset_from_parent(plc_code, plc_dir, project, monkeypatch, caplog):
+    """Test a reset when calling from a parent directory.
+
+    Same setup as `test_reset()`.
+    """
     # In pytest we cannot guarantee any parenting directories to the tmp_path exist,
     # hence we just force-inject our own subpath
 
@@ -278,11 +281,14 @@ def test_reset_from_parent(plc_code, plc_dir, project, monkeypatch):
     working_dir = plc_code.parents[2]
     monkeypatch.chdir(working_dir)
 
-    code = PatchPlc(
-        f"{subfolder}/TwinCAT Project1/MyPlc/MyPlc.plcproj",
-        "reset",
-        "-r",
-        "--check",
-        f"{subfolder}/TwinCAT Project1/MyPlc/",
-    ).run()
-    assert code == 1  # Indicates changes need to be made
+    with caplog.at_level(logging.INFO):
+        code = PatchPlc(
+            f"{subfolder}/TwinCAT Project1/MyPlc/MyPlc.plcproj",
+            "reset",
+            "-r",
+            f"{subfolder}/TwinCAT Project1/MyPlc/",
+        ).run()
+    assert code == 0
+    msgs = caplog.messages
+    assert "3 will be unregistered" in msgs[0] and "4 will be added" in msgs[0]
+    assert "2 will be unregistered" in msgs[1] and "2 will be added" in msgs[1]
