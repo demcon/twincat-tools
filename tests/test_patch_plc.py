@@ -151,7 +151,7 @@ def test_remove(plc_dir, project):
 
 @pytest.mark.parametrize("recursive", [False, True])
 def test_remove_recursive(plc_dir, project, recursive):
-    folder = Path("POUs/Module")
+    folder = plc_dir / "POUs" / "Module"  # Use full absolute path
     tracked_folders = [
         'Include="POUs\\Module"',
         'Include="POUs\\Module\\DUTs"',
@@ -167,7 +167,7 @@ def test_remove_recursive(plc_dir, project, recursive):
         assert file in content_before
 
     # Remove the actual folder first, because filesystem presence shouldn't matter:
-    shutil.rmtree(plc_dir / folder)
+    shutil.rmtree(folder)
 
     args = [str(project), "remove", str(folder)]
     if recursive:
