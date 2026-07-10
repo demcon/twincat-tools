@@ -100,7 +100,9 @@ remove:     Remove the provided files/folders without adding anything"""
 
         parser.add_argument(
             "source",
-            help="File(s) or folder(s) with PLC source to add to the project",
+            help="File(s) or folder(s) with PLC source to consider for the project "
+            "(relative paths are considered with respect to the current working "
+            "directory, not with respect to the .plcproj!)",
             nargs="+",
         )
         parser.add_argument(
@@ -135,6 +137,11 @@ remove:     Remove the provided files/folders without adding anything"""
             self.args.recursive,
             skip_check=(operation == Operation.REMOVE),
         )
+
+        input_sources = {key.absolute(): value for key, value in input_sources.items()}
+        # Usually we like relative paths to sources, but because the project path could
+        # also be a relative input we do need to compare them fairly, so force
+        # all to absolute.
 
         project_path = Path(self.args.project).resolve()
         if project_path.is_dir():  # Looks for a local project automatically
@@ -413,20 +420,27 @@ remove:     Remove the provided files/folders without adding anything"""
         remove need not exist on the filesystem.
 
         listens to `self.args.recursive`.
+
+        :param current: The items currently registered under the PLC project
+        :param new_sources: Real sources identified on the disk, keyed by user input
         """
         to_remove = FileItems()
 
         project_folder = self._project_file.parent
 
-        def remove_helper(remove_list, sources_list):
-            for item in sources_list:
-                for target in new_sources:
-                    if target.is_absolute():
-                        target = target.relative_to(project_folder)
-                    if item == target or (
-                        self.args.recursive and item.is_relative_to(target)
+        user_inputs = set(
+            item.relative_to(project_folder) if item.is_absolute() else item
+            for item in new_sources  # Loop over just the keys
+        )  # Parse the user input paths, resolving them relative to the project file
+        # It is likely that this becomes a set with just "."
+
+        def remove_helper(remove_list, current_list):
+            for item_current in current_list:
+                for item_real in user_inputs:
+                    if item_current == item_real or (
+                        self.args.recursive and item_current.is_relative_to(item_real)
                     ):  # Exact match without `-r`, also relative with
-                        remove_list.add(item)
+                        remove_list.add(item_current)
 
         remove_helper(to_remove.files, current.files)
         if self.args.recursive:  # Don't touch folders without `-r`

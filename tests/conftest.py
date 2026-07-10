@@ -9,13 +9,18 @@ import pytest
 
 
 @pytest.fixture
-def plc_code(tmp_path):
+def plc_code(tmp_path, request):
     """Copy (a subset of) the example PLC code into a temporary directory.
 
     Yields the new directory.
+    Mark with a parameter to change the destination of the source code.
     """
     source = Path(__file__).resolve().parent / "plc_code"
-    target = tmp_path / "plc_code"
+    target = tmp_path
+    if hasattr(request, "param") and request.param:
+        target /= request.param
+    else:
+        target /= "plc_code"
     shutil.copytree(source, target)
     yield target
 

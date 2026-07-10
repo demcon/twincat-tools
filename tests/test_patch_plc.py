@@ -151,7 +151,7 @@ def test_remove(plc_dir, project):
 
 @pytest.mark.parametrize("recursive", [False, True])
 def test_remove_recursive(plc_dir, project, recursive):
-    folder = Path("POUs/Module")
+    folder = plc_dir / "POUs" / "Module"  # Use full absolute path
     tracked_folders = [
         'Include="POUs\\Module"',
         'Include="POUs\\Module\\DUTs"',
@@ -167,7 +167,7 @@ def test_remove_recursive(plc_dir, project, recursive):
         assert file in content_before
 
     # Remove the actual folder first, because filesystem presence shouldn't matter:
-    shutil.rmtree(plc_dir / folder)
+    shutil.rmtree(folder)
 
     args = [str(project), "remove", str(folder)]
     if recursive:
@@ -262,3 +262,33 @@ def test_reset_empty_project(plc_dir, caplog):
     content_after = project.read_text()
     assert 'Include="POUs\\untracked_source\\F_UntrackedFunc.TcPOU"' in content_after
     assert 'Include="POUs\\untracked_source"' in content_after
+
+
+subfolder = "folder1/folder2/plc_code"
+
+
+@pytest.mark.parametrize("plc_code", [Path(subfolder)], indirect=True)
+def test_reset_from_parent(plc_code, plc_dir, project, monkeypatch, caplog):
+    """Test a reset when calling from a parent directory.
+
+    Same setup as `test_reset()`.
+    """
+    # In pytest we cannot guarantee any parenting directories to the tmp_path exist,
+    # hence we just force-inject our own subpath
+
+    shutil.rmtree(plc_dir / "POUs" / "Module")  # Content to be removed
+
+    working_dir = plc_code.parents[2]
+    monkeypatch.chdir(working_dir)
+
+    with caplog.at_level(logging.INFO):
+        code = PatchPlc(
+            f"{subfolder}/TwinCAT Project1/MyPlc/MyPlc.plcproj",
+            "reset",
+            "-r",
+            f"{subfolder}/TwinCAT Project1/MyPlc/",
+        ).run()
+    assert code == 0
+    msgs = caplog.messages
+    assert "3 will be unregistered" in msgs[0] and "4 will be added" in msgs[0]
+    assert "2 will be unregistered" in msgs[1] and "2 will be added" in msgs[1]
