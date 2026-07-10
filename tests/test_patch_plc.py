@@ -262,3 +262,27 @@ def test_reset_empty_project(plc_dir, caplog):
     content_after = project.read_text()
     assert 'Include="POUs\\untracked_source\\F_UntrackedFunc.TcPOU"' in content_after
     assert 'Include="POUs\\untracked_source"' in content_after
+
+
+subfolder = "folder1/folder2/plc_code"
+
+
+@pytest.mark.parametrize("plc_code", [Path(subfolder)], indirect=True)
+def test_reset_from_parent(plc_code, plc_dir, project, monkeypatch):
+    """Test a reset when calling from a parent directory."""
+    # In pytest we cannot guarantee any parenting directories to the tmp_path exist,
+    # hence we just force-inject our own subpath
+
+    shutil.rmtree(plc_dir / "POUs" / "Module")  # Content to be removed
+
+    working_dir = plc_code.parents[2]
+    monkeypatch.chdir(working_dir)
+
+    code = PatchPlc(
+        f"{subfolder}/TwinCAT Project1/MyPlc/MyPlc.plcproj",
+        "reset",
+        "-r",
+        "--check",
+        f"{subfolder}/TwinCAT Project1/MyPlc/",
+    ).run()
+    assert code == 1  # Indicates changes need to be made
